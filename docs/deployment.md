@@ -68,8 +68,13 @@ Two environments, two **separate** Supabase projects. Never point staging at the
    > cannot be loaded" — not as a retryable database error, because the failing render is the RSC
    > payload for the route being navigated to. Measured: sixteen rapid page loads (a normal
    > browse-and-prefetch burst) pinned all fifteen connections and locked the database out entirely.
-   > Production therefore runs at **`max: 2`**, letting seven instances coexist; the cost is one extra
-   > round trip on cold ISR renders only. Keep `max` under 3 on any serverless host.
+   > Production therefore runs at **`max: 1`** with a 60-second idle timeout, letting all fifteen
+   > instances fit. (`max: 2` still exhausted the budget in practice — Vercel keeps many warm
+   > instances across deployments, and soft navigations failed intermittently with "This page could
+   > not be loaded" while all fifteen slots sat idle-pinned.) Functions are pinned to `syd1` in
+   > `vercel.json`, the same region as this database, where a warm round trip measures ~3 ms — so
+   > postgres.js pipelining a batch down one connection costs effectively nothing. Keep `max: 1` on
+   > serverless hosts; revisit only if the function and database regions ever diverge.
    >
    > To reclaim connections pinned by a crashed or abandoned instance, terminate idle Supavisor
    > backends **through the transaction pooler** (the session pooler is exactly what is exhausted):
@@ -249,9 +254,13 @@ curl -fsSI https://<origin>/admin | grep -i x-robots-tag
 
 - **Connection budget.** Watch Supabase's connection count in the first hour. The session pooler
   holds one server connection per pooled client for that client's lifetime, so the ceiling is
-  `max` × concurrent instances. With `max: 5` that is five connections per warm instance; a pool
-  only opens what it needs, so a mostly-cached public site typically holds one or two. If the count
-  approaches the project's limit, lower `max` in `src/db/client.ts` before raising anything else.
+  `max` × concurrent instances. Production runs at `max: 1` with a 60-second idle timeout (see
+  §2.1 for the measured exhaustion incident that forced this), so fifteen warm instances fit inside
+  the pool_size-15 budget and idle instances release their slot within a minute.
+- **Function region.** `vercel.json` pins functions to `syd1`, the same region as the Supabase
+  project (`ap-southeast-2`). Measured warm round trips: ~207 ms from `iad1` (the default) vs ~3 ms
+  from `syd1`, and cold TLS handshakes drop from ~2 s to tens of ms. Dynamic pages render in-region
+  and stream to the nearest edge as usual; do not remove the pin without re-measuring.
 - **Admin pages issue many concurrent queries.** The dashboard fires nine at once. That is fine on
   the session pooler and fatal on the transaction pooler — see §2.1.
 - **Cold starts pay the TLS handshake.** A fresh serverless instance pays ~2.2 s to open its first

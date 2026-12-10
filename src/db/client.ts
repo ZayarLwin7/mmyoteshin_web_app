@@ -101,36 +101,39 @@ function createSqlClient() {
      * browse-and-prefetch burst) pinned all fifteen connections and locked the
      * database out entirely.
      *
-     * `max: 2` lets **seven** instances coexist. The cost is bounded: pages
-     * issue their queries in one `Promise.all`, so a batch of three now runs as
-     * two waves instead of one, adding a single ~275 ms round trip — and only
-     * on a cache miss, since the catalogue pages are ISR-cached. Availability
-     * beats a cold-render round trip.
+     * `max: 2` still exhausted the budget in practice: Vercel keeps many
+     * more than seven warm instances around across deployments (each new
+     * deployment spins fresh ones while old ones linger), and at
+     * `EMAXCONNSESSION` soft navigations failed intermittently with
+     * "This page could not be loaded" while direct loads worked — measured
+     * live, with all fifteen slots pinned by idle backends.
      *
-     * Development is the opposite case: one long-lived process, and a single
-     * page render issues several queries concurrently. With `max: 2` the third
-     * of those waits for a free connection, which adds a full round trip to a
-     * database that may be on the other side of the world. A larger local pool
-     * lets them run truly in parallel — measured, four concurrent queries cost
+     * Production therefore runs at `max: 1`: fifteen instances fit, and the
+     * old cost argument no longer applies — functions are pinned to `syd1`
+     * (`vercel.json`), the same region as the database, where a warm round
+     * trip measured **~3 ms** (via `/api/health`). postgres.js pipelines a
+     * `Promise.all` batch down the single connection in ~one round trip, so
+     * serialisation is effectively free at that distance. Availability beats
+     * a parallelism nobody can feel any more.
+     *
+     * Development is the opposite case: one long-lived process talking
+     * cross-region to Sydney, where a larger local pool lets concurrent
+     * queries truly run in parallel — measured, four concurrent queries cost
      * the same as one once the connections exist.
      */
-    max: env.isProduction ? 2 : 10,
+    max: env.isProduction ? 1 : 10,
     /*
-     * Kept alive well past the 20 s this used to be.
+     * Idle connections are session-pooler slots, and slots are the scarce
+     * resource above. Production releases them after 60 s: with functions
+     * co-located in `syd1`, re-opening a connection costs a few ms of TLS,
+     * so holding slots for five minutes (the old setting, chosen when the
+     * ~2.2 s cross-region handshake made reconnects painful) buys nothing
+     * and is what let idle instances pin the whole budget.
      *
-     * Opening a connection to Supabase costs a **~2.2 s TLS handshake**, which
-     * dwarfs everything else in a page render (a warm round trip is ~275 ms).
-     * At a 20 s idle timeout any pause longer than that — reading a page before
-     * clicking a filter, switching tabs, a short break — threw the connection
-     * away, so the next request paid the handshake again. Measured on this
-     * project: 0.35 s warm, **2.66 s** for the first request after a 25 s
-     * pause.
-     *
-     * Five minutes covers the pauses in a normal browsing session while still
-     * releasing connections from a genuinely abandoned session, so the pooler's
-     * connection budget is not held open indefinitely.
+     * Development keeps 300 s: one local process, a genuinely expensive
+     * cross-region handshake, and no shared budget to exhaust.
      */
-    idle_timeout: 300,
+    idle_timeout: env.isProduction ? 60 : 300,
     connect_timeout: 15,
     prepare: supportsPreparedStatements(env.databaseUrl),
     ssl: isLocalDatabase(env.databaseUrl) ? false : "require",
