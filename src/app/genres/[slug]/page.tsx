@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { CatalogueView } from "@/components/site/catalogue-view";
+import { CatalogueSkeleton } from "@/components/site/movie-card";
 import {
   getGenreBySlug,
   listGenresWithCounts,
   listPublishedMovies,
   listYearsWithCounts,
 } from "@/db/queries/public";
-import { catalogueQuerySchema } from "@/lib/validation/schemas";
+import { catalogueQuerySchema, type CatalogueQuery } from "@/lib/validation/schemas";
 
 export const revalidate = 300;
 
@@ -30,23 +32,24 @@ export async function generateMetadata({
 }
 
 /**
- * Deliberately **not** wrapped in `<Suspense>`, and deliberately without a
- * `loading.tsx`.
+ * Validation first, streaming second — both the 404 and the instant skeleton.
  *
- * Both of those would break the 404. A `loading.tsx` at this level (or at the
- * root) is an ancestor of `/movies/[slug]`, so Next streams its shell before the
- * film route runs and commits HTTP 200 — every unknown or draft film slug then
- * answers 200 with a not-found body, which is a soft 404.
+ * The earlier version had no `<Suspense>` at all: clicks on a genre tile
+ * showed *nothing* until every query had finished (the old page for a dead
+ * second or more), because a soft navigation has no pending UI without a
+ * boundary. But wrapping the whole page in Suspense breaks the 404 — the
+ * fallback streams first, HTTP 200 is committed, and `notFound()` arrives
+ * too late (verified against `next start`: `/genres/no-such-genre` answered
+ * 200 with the not-found body).
  *
- * A `<Suspense>` inside this page has the same effect on *this* route's own
- * `notFound()`: the error is thrown after the boundary has already streamed its
- * fallback, so the status stays 200. Verified against `next start` — with the
- * boundary in place `/genres/no-such-genre` answered 200 with the not-found
- * body; without it, 404.
- *
- * The cost of dropping the boundary is that this route blocks until its data
- * arrives instead of streaming a skeleton. That is the honest trade for a
- * correct status code, and it is the same behaviour the film detail page has.
+ * This shape gets both. The genre lookup and `notFound()` happen in the
+ * page component *before* the boundary is returned, so an unknown slug
+ * throws before a single byte of shell is streamed and the status stays a
+ * true 404. For a known genre, the listing queries move into the child
+ * inside `<Suspense>`: the shell and skeleton stream immediately after the
+ * one indexed validation lookup, and the grid fills in when data lands.
+ * `getGenreBySlug` is `cache()`-memoised, so `generateMetadata` and this
+ * page share the single lookup per request.
  */
 export default async function GenrePage({
   params,
@@ -58,14 +61,27 @@ export default async function GenrePage({
   const [{ slug }, rawFilters] = await Promise.all([params, searchParams]);
 
   const filters = catalogueQuerySchema.parse(rawFilters);
+  const genre = await getGenreBySlug(slug);
 
-  // The genre lookup runs *alongside* the listing, not before it. The listing
-  // filters on `slug`, which we already have from the route, so awaiting the
-  // genre row first would buy nothing and cost a full round trip — and against
-  // a database in another region a round trip is the dominant cost of the
-  // page. `notFound()` is still reached before anything is rendered.
-  const [genre, result, genres, years] = await Promise.all([
-    getGenreBySlug(slug),
+  if (!genre) notFound();
+
+  return (
+    <Suspense fallback={<CatalogueSkeleton />}>
+      <GenreResults genre={genre} slug={slug} filters={filters} />
+    </Suspense>
+  );
+}
+
+async function GenreResults({
+  genre,
+  slug,
+  filters,
+}: {
+  genre: NonNullable<Awaited<ReturnType<typeof getGenreBySlug>>>;
+  slug: string;
+  filters: CatalogueQuery;
+}) {
+  const [result, genres, years] = await Promise.all([
     listPublishedMovies({
       page: filters.page,
       q: filters.q ?? null,
@@ -78,8 +94,6 @@ export default async function GenrePage({
     listGenresWithCounts("movie"),
     listYearsWithCounts("movie"),
   ]);
-
-  if (!genre) notFound();
 
   return (
     <CatalogueView

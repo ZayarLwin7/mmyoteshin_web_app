@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { CatalogueView } from "@/components/site/catalogue-view";
+import { CatalogueSkeleton } from "@/components/site/movie-card";
 import {
   listGenresWithCounts,
   listPublishedMovies,
   listYearsWithCounts,
 } from "@/db/queries/public";
-import { catalogueQuerySchema } from "@/lib/validation/schemas";
+import { catalogueQuerySchema, type CatalogueQuery } from "@/lib/validation/schemas";
 
 export const revalidate = 300;
 
@@ -37,10 +39,12 @@ export async function generateMetadata({
 }
 
 /**
- * No `<Suspense>` and no `loading.tsx`, for the same reason as
- * `/genres/[slug]`: `notFound()` must be able to set the status code, and a
- * boundary that has already streamed a fallback commits 200 first. See the note
- * on `GenrePage` — this was verified against `next start`, not assumed.
+ * Validation first, streaming second — same shape as `/genres/[slug]`.
+ * The year parse is pure (no I/O), so an invalid year throws `notFound()`
+ * before any shell streams and the 404 status is preserved; a valid year
+ * streams the skeleton immediately and fills in the listing behind the
+ * boundary. Previously there was no boundary at all, so clicking a year
+ * tile showed nothing until every query had finished.
  */
 export default async function YearPage({
   params,
@@ -54,6 +58,14 @@ export default async function YearPage({
 
   const filters = catalogueQuerySchema.parse(rawFilters);
 
+  return (
+    <Suspense fallback={<CatalogueSkeleton />}>
+      <YearResults year={year} filters={filters} />
+    </Suspense>
+  );
+}
+
+async function YearResults({ year, filters }: { year: number; filters: CatalogueQuery }) {
   const [result, genres, years] = await Promise.all([
     listPublishedMovies({
       page: filters.page,

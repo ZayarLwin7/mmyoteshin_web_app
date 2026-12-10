@@ -90,6 +90,23 @@ test.describe("operational smoke checks", () => {
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   });
 
+  // Genre/year pages stream a skeleton behind <Suspense> for instant click
+  // feedback. Validation runs before the boundary, so unknown slugs must
+  // still be true 404s — not a 200 shell with a not-found body (soft 404).
+  test("an unknown genre slug returns a 404, not a streamed shell", async ({ page }) => {
+    const response = await page.goto("/genres/this-genre-does-not-exist-9f3a1c");
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
+  test("an out-of-range year returns a 404, not a streamed shell", async ({ page }) => {
+    const response = await page.goto("/years/9999");
+
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
+
   test("search results are not indexable", async ({ page }) => {
     await page.goto("/search?q=anything");
 
