@@ -19,7 +19,16 @@ export async function GET() {
   const startedAt = Date.now();
 
   try {
-    await db.execute(sql`select 1`);
+    // Bounded wait: a hung pool connection must report "degraded" promptly
+    // instead of hanging the uptime monitor with it. The abandoned query
+    // still settles on its own (the server applies its own statement
+    // timeout); this race only bounds how long the *response* waits.
+    await Promise.race([
+      db.execute(sql`select 1`),
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("health check timed out after 4s")), 4_000),
+      ),
+    ]);
 
     return Response.json(
       { status: "ok", latencyMs: Date.now() - startedAt },

@@ -6,10 +6,10 @@ import { HomeHero } from "@/components/site/home-hero";
 import { LinkButton } from "@/components/ui/button";
 import { MovieRail } from "@/components/site/movie-rail";
 import {
-  getPublishedMovieBySlug,
   listCuratedMovies,
   listFeaturedMovies,
   listGenresWithCounts,
+  listHeroArtwork,
   listRecentlyPublished,
   listTopRatedMovies,
 } from "@/db/queries/public";
@@ -54,8 +54,8 @@ export default async function HomePage() {
    * Hero slides: the featured records when editors have marked any,
    * otherwise the single most recent film/series. Each slide is enriched
    * with the detail-only fields the full-bleed hero needs (backdrop,
-   * synopsis, country) — five small lookups in parallel, memoized per
-   * request by `cache()` in the query layer.
+   * synopsis, country) via ONE batched query for all candidate slugs —
+   * fetching the full detail payload per slide cost twenty round trips.
    */
   const heroCandidates =
     featured.length > 0
@@ -65,17 +65,17 @@ export default async function HomePage() {
         : latestSeries[0]
           ? [latestSeries[0]]
           : [];
-  const heroSlides = await Promise.all(
-    heroCandidates.map(async (movie) => {
-      const detail = await getPublishedMovieBySlug(movie.slug).catch(() => null);
-      return {
-        movie,
-        backdropUrl: detail?.movie.backdropUrl ?? null,
-        synopsis: detail?.movie.synopsis ?? null,
-        country: detail?.movie.country ?? null,
-      };
-    }),
-  );
+  const heroArtwork = await listHeroArtwork(heroCandidates.map((movie) => movie.slug));
+  const artworkBySlug = new Map(heroArtwork.map((artwork) => [artwork.slug, artwork]));
+  const heroSlides = heroCandidates.map((movie) => {
+    const artwork = artworkBySlug.get(movie.slug);
+    return {
+      movie,
+      backdropUrl: artwork?.backdropUrl ?? null,
+      synopsis: artwork?.synopsis ?? null,
+      country: artwork?.country ?? null,
+    };
+  });
   const populatedGenres = genres.filter((genre) => genre.movieCount > 0);
 
   // Neither section has anything live yet. Series count too: the site may be

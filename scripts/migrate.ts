@@ -40,11 +40,22 @@ function checksum(contents: string): string {
   return createHash("sha256").update(contents, "utf8").digest("hex");
 }
 
+/**
+ * Local/CI Postgres (loopback service containers) has TLS switched off, so
+ * demanding it there makes `db:migrate` unusable outside Supabase — this is
+ * what silently red-failed CI's migration step. Mirrors `isLocalDatabase`
+ * in `src/db/client.ts`; anything non-loopback keeps `ssl: "require"`.
+ */
+function isLocalDatabase(url: string): boolean {
+  return /@(?:localhost|127\.0\.0\.1|\[::1\]|host\.docker\.internal)(?::|\/)/.test(url);
+}
+
 async function main() {
-  const sql = postgres(connectionString(), {
+  const url = connectionString();
+  const sql = postgres(url, {
     max: 1,
     prepare: false,
-    ssl: "require",
+    ssl: isLocalDatabase(url) ? false : "require",
     onnotice: () => {},
   });
 

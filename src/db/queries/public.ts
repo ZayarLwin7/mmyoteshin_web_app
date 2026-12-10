@@ -125,73 +125,95 @@ type MovieRow = Pick<
 >;
 
 /**
- * Attach genres and the editorial rating to a page of movies using two batched
- * queries rather than one query per card.
+ * Attach genres and the editorial rating to a page of movies in ONE query.
+ *
+ * This used to be two batched queries (genres, then reviews) on top of the
+ * caller's own card-column query — three round trips per rail, twelve for
+ * the home page's four rails. From a database in another region every round
+ * trip costs ~275 ms, and the production pool (`max: 2`) serialises the
+ * queue into waves, so decoration alone could add seconds to a cold render.
+ * The single-query lateral-join shape below is the same one
+ * `listPublishedMovies` already uses for the catalogue, so both paths now
+ * hydrate cards identically. Input order is restored in JS.
  */
 async function decorateMovieRows(rows: MovieRow[]): Promise<MovieCard[]> {
   if (rows.length === 0) return [];
 
   const ids = rows.map((row) => row.id);
 
-  const [genreRows, reviewRows] = await Promise.all([
-    executePrepared(
-      db
-        .select({
-          movieId: movieGenres.movieId,
-          name: genres.name,
-          slug: genres.slug,
-          displayOrder: genres.displayOrder,
-        })
-        .from(movieGenres)
-        .innerJoin(genres, eq(genres.id, movieGenres.genreId))
-        .where(inArray(movieGenres.movieId, ids))
-        .orderBy(asc(genres.displayOrder), asc(genres.name)),
-    ),
-    executePrepared(
-      db
-        .select({
-          movieId: reviews.movieId,
-          rating: reviews.rating,
-          ratingScale: reviews.ratingScale,
-          ratingSource: reviews.ratingSource,
-        })
-        .from(reviews)
-        .where(and(inArray(reviews.movieId, ids), publishedReviewCondition())),
-    ),
-  ]);
+  const decorated = await executePrepared<CatalogueRow>(sql`
+    select
+      movies.id,
+      movies.title,
+      movies.slug,
+      movies.release_year,
+      movies.poster_url,
+      movies.content_rating,
+      movies.runtime_minutes,
+      movies.season_count,
+      movies.episode_count,
+      movies.content_kind,
+      movies.language_code,
+      coalesce(film_genres.list, '[]'::json) as genres,
+      film_review.rating,
+      film_review.rating_scale,
+      film_review.rating_source
+    from movies
+    left join lateral (
+      select json_agg(
+               json_build_object('name', g.name, 'slug', g.slug)
+               order by g.display_order, g.name
+             ) as list
+      from movie_genres mg
+      inner join genres g on g.id = mg.genre_id
+      where mg.movie_id = movies.id
+    ) as film_genres on true
+    left join lateral (
+      select r.rating, r.rating_scale, r.rating_source
+      from reviews r
+      where r.movie_id = movies.id and r.status = 'published'
+      limit 1
+    ) as film_review on true
+    where ${inArray(movies.id, ids)}
+  `);
 
-  const genresByMovie = new Map<string, { name: string; slug: string }[]>();
-  for (const row of genreRows) {
-    const list = genresByMovie.get(row.movieId) ?? [];
-    list.push({ name: row.name, slug: row.slug });
-    genresByMovie.set(row.movieId, list);
-  }
+  const byId = new Map(decorated.map((row) => [row.id, catalogueRowToCard(row)]));
+  return rows.map((row) => byId.get(row.id)).filter((card): card is MovieCard => Boolean(card));
+}
 
-  const reviewByMovie = new Map<string, (typeof reviewRows)[number]>();
-  for (const row of reviewRows) {
-    if (!reviewByMovie.has(row.movieId)) reviewByMovie.set(row.movieId, row);
-  }
+/** The three detail-only fields the home hero needs, per slug. */
+export type HeroArtwork = {
+  slug: string;
+  backdropUrl: string | null;
+  synopsis: string | null;
+  country: string | null;
+};
 
-  return rows.map((row) => {
-    const review = reviewByMovie.get(row.id);
-    return {
-      id: row.id,
-      title: row.title,
-      slug: row.slug,
-      releaseYear: row.releaseYear,
-      posterUrl: row.posterUrl,
-      contentRating: row.contentRating,
-      runtimeMinutes: row.runtimeMinutes,
-      seasonCount: row.seasonCount,
-      episodeCount: row.episodeCount,
-      languageCode: row.languageCode,
-      genres: genresByMovie.get(row.id) ?? [],
-      rating: review?.rating ?? null,
-      ratingScale: review?.ratingScale ?? "10.0",
-      ratingSource: review?.ratingSource ?? "editorial",
-      contentKind: row.contentKind,
-    };
-  });
+/**
+ * Hero artwork for a handful of slugs in ONE query.
+ *
+ * The home page used to fetch the full detail payload (movie + genres +
+ * review + links = 4 queries) for each of up to five featured slides just
+ * to read `backdrop_url`, `synopsis` and `country` — twenty round trips for
+ * three columns. This replaces all of that with a single `IN` lookup.
+ */
+export async function listHeroArtwork(slugs: string[]): Promise<HeroArtwork[]> {
+  if (slugs.length === 0) return [];
+
+  const rows = await executePrepared(
+    db
+      .select({
+        slug: movies.slug,
+        backdropUrl: movies.backdropUrl,
+        synopsis: movies.synopsis,
+        country: movies.country,
+      })
+      .from(movies)
+      .where(and(inArray(movies.slug, slugs), publishedMovieCondition())),
+  );
+
+  const bySlug = new Map(rows.map((row) => [row.slug, row]));
+  return slugs.map((slug) => bySlug.get(slug)).filter((row): row is HeroArtwork => Boolean(row));
 }
 
 const CARD_COLUMNS = {

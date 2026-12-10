@@ -39,10 +39,13 @@ async function main() {
     process.exit(1);
   }
 
+  // Loopback/CI Postgres has no TLS; demanding it there breaks `db:check`
+  // exactly where CI needs it. Mirrors `src/db/client.ts`.
+  const isLocal = /@(?:localhost|127\.0\.0\.1|\[::1\]|host\.docker\.internal)(?::|\/)/.test(url);
   const sql = postgres(url, {
     max: 1,
     prepare: false,
-    ssl: "require",
+    ssl: isLocal ? false : "require",
     onnotice: () => {},
     connect_timeout: 15,
   });

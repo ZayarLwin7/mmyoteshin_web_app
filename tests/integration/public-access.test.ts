@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { downloadLinks, movies, reviews } from "@/db/schema";
+import { downloadLinks, genres, movieGenres, movies, reviews } from "@/db/schema";
 import {
   getPublishedMovieBySlug,
   listGenresWithCounts,
@@ -32,12 +32,14 @@ const SUFFIX = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2,
 
 const PUBLISHED_SLUG = `mm-yoteshin-it-published-${SUFFIX}`;
 const DRAFT_SLUG = `mm-yoteshin-it-draft-${SUFFIX}`;
+const GENRE_SLUG = `mm-yoteshin-it-genre-${SUFFIX}`;
 
 /** The private evidence string. It must never appear in a public payload. */
 const PRIVATE_REFERENCE = "IT-PRIVATE-AUTHORIZATION-REFERENCE-DO-NOT-LEAK";
 
 let publishedMovieId = "";
 let draftMovieId = "";
+let genreId = "";
 let activeLinkId = "";
 let pendingLinkId = "";
 let reviewId = "";
@@ -104,6 +106,22 @@ describe.skipIf(!RUN_DB_TESTS)("public access filtering", () => {
       .returning({ id: movies.id });
 
     publishedMovieId = published[0]!.id;
+
+    /*
+     * A genre fixture of our own. The counts assertion below used to assume
+     * the database already had genres, which holds on a seeded dev database
+     * but not on CI's clean one — the suite must be hermetic.
+     */
+    const genreRows = await db
+      .insert(genres)
+      .values({
+        name: `Integration Test Genre ${SUFFIX}`,
+        slug: GENRE_SLUG,
+        description: "Fixture created by tests/integration/public-access.test.ts",
+      })
+      .returning({ id: genres.id });
+    genreId = genreRows[0]!.id;
+    await db.insert(movieGenres).values({ movieId: publishedMovieId, genreId });
 
     const review = await db
       .insert(reviews)
@@ -182,6 +200,10 @@ describe.skipIf(!RUN_DB_TESTS)("public access filtering", () => {
     const movieIds = [publishedMovieId, draftMovieId].filter(Boolean);
     if (movieIds.length > 0) {
       await db.delete(movies).where(inArray(movies.id, movieIds));
+    }
+
+    if (genreId) {
+      await db.delete(genres).where(eq(genres.id, genreId));
     }
   });
 

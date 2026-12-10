@@ -100,6 +100,14 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      # Migration 0002 grants RLS policies to Supabase's `anon`/`authenticated`
+      # roles, which a vanilla Postgres container does not have. Create them
+      # (login-less, no privileges) so the migrations apply cleanly from scratch.
+      - name: Create Supabase compatibility roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN;"
+
       - name: Apply migrations to a clean database
         run: pnpm run db:migrate
 
