@@ -35,27 +35,33 @@ import "./globals.css";
  * (one fewer DNS lookup, TLS handshake and third-party request, which is also
  * the privacy-conscious default the specification asks for).
  *
- * Both files are the **latin** subset, matching the previous
- * `subsets: ["latin"]` exactly — no change in glyph coverage.
+ * Both files are the **latin** variable subsets.
  *
- * Source: Google Fonts. Inter and Fraunces are both licensed under the SIL Open
- * Font License 1.1, which permits redistribution, so vendoring them is allowed.
- * If these are ever replaced, replace the `.woff2` files here and keep this note
- * accurate.
+ * Source: Google Fonts. Manrope and Space Grotesk are both licensed under the
+ * SIL Open Font License 1.1, which permits redistribution, so vendoring them
+ * is allowed. If these are ever replaced, replace the `.woff2` files here and
+ * keep this note accurate.
  */
-const inter = localFont({
-  src: "./fonts/inter-latin.woff2",
-  weight: "100 900",
+/**
+ * Manrope (body) + Space Grotesk (display) — the geometric-sans pairing used
+ * by modern streaming catalogues, replacing the previous Inter + Fraunces
+ * editorial pairing. Both are variable latin subsets from Google Fonts
+ * (SIL Open Font License 1.1), self-hosted for the same hermetic-build
+ * reasons documented above.
+ */
+const manrope = localFont({
+  src: "./fonts/manrope-latin.woff2",
+  weight: "200 800",
   style: "normal",
-  variable: "--font-inter",
+  variable: "--font-manrope",
   display: "swap",
 });
 
-const fraunces = localFont({
-  src: "./fonts/fraunces-latin.woff2",
-  weight: "100 900",
+const spaceGrotesk = localFont({
+  src: "./fonts/space-grotesk-latin.woff2",
+  weight: "300 700",
   style: "normal",
-  variable: "--font-fraunces",
+  variable: "--font-space-grotesk",
   display: "swap",
 });
 
@@ -84,7 +90,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0a0c",
+  themeColor: "#0f0f10",
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
@@ -92,7 +98,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
+    <html lang="en" className={`${manrope.variable} ${spaceGrotesk.variable}`}>
       <body className="flex min-h-dvh flex-col">
         <a
           href="#main"

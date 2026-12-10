@@ -186,30 +186,30 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
       />
 
       {/* ---- Masthead ---------------------------------------------------- */}
-      <header className="border-line relative isolate overflow-hidden border-b">
-        <div className="absolute inset-0 -z-10">
+      <header className="relative isolate -mt-[70px] overflow-hidden">
+        <div className="absolute inset-0 -z-10 bg-[#08080a]">
           <Poster
             src={movie.backdropUrl ?? movie.posterUrl}
             alt=""
             aspect="aspect-auto h-full w-full"
             sizes="100vw"
             priority
-            className="h-full w-full rounded-none opacity-25"
+            className="h-full w-full rounded-none"
           />
-          <div className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-canvas)_5%,color-mix(in_oklab,var(--color-canvas)_65%,transparent)_55%,transparent_100%)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-canvas)_2%,transparent_38%),linear-gradient(90deg,rgba(5,5,7,0.88)_0%,rgba(5,5,7,0.45)_48%,rgba(5,5,7,0.12)_80%),linear-gradient(180deg,rgba(5,5,7,0.6)_0%,transparent_28%)]" />
         </div>
 
-        <div className="container-page py-12">
+        <div className="container-page pt-36 pb-12">
           <nav aria-label="Breadcrumb" className="mb-8">
-            <ol className="text-ink-subtle flex flex-wrap items-center gap-2 text-xs">
+            <ol className="flex flex-wrap items-center gap-2 font-mono text-[11px] tracking-[0.12em] text-white/55 uppercase">
               <li>
-                <Link href="/" className="hover:text-accent">
+                <Link href="/" className="hover:text-white">
                   Home
                 </Link>
               </li>
               <li aria-hidden="true">/</li>
               <li>
-                <Link href="/movies" className="hover:text-accent">
+                <Link href="/movies" className="hover:text-white">
                   Films
                 </Link>
               </li>
@@ -217,7 +217,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
                 <>
                   <li aria-hidden="true">/</li>
                   <li>
-                    <Link href={`/genres/${genres[0].slug}`} className="hover:text-accent">
+                    <Link href={`/genres/${genres[0].slug}`} className="hover:text-white">
                       {genres[0].name}
                     </Link>
                   </li>
@@ -226,14 +226,15 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
             </ol>
           </nav>
 
-          <div className="grid gap-8 lg:grid-cols-[220px_1fr] lg:gap-12">
-            <div className="hidden lg:block">
-              <div className="relative">
+          <div className="grid items-end gap-8 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">
+            <div className="order-2 hidden w-[240px] justify-self-end lg:block">
+              <div className="rounded-card relative overflow-hidden shadow-[0_24px_50px_rgba(0,0,0,0.6)] ring-1 ring-white/15">
                 <Poster
                   src={movie.posterUrl}
                   alt={`${movie.title} poster`}
-                  sizes="220px"
+                  sizes="240px"
                   priority
+                  className="rounded-none"
                 />
                 <RatingBadge
                   rating={rating}
@@ -243,15 +244,17 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
               </div>
             </div>
 
-            <div>
-              <h1 className="text-title text-ink font-semibold">{movie.title}</h1>
+            <div className="order-1 min-w-0">
+              <h1 className="text-[clamp(2.25rem,5vw,4rem)] leading-[1.02] font-bold tracking-[-0.035em] text-white [text-shadow:0_4px_30px_rgba(0,0,0,0.45)]">
+                {movie.title}
+              </h1>
 
               {movie.originalTitle && movie.originalTitle !== movie.title ? (
-                <p className="text-ink-muted mt-2 text-base italic">{movie.originalTitle}</p>
+                <p className="mt-2 text-base text-white/65 italic">{movie.originalTitle}</p>
               ) : null}
 
               <MetaRow
-                className="mt-5 text-sm"
+                className="mt-5 text-[15px] text-white/85"
                 items={[
                   { key: "year", content: movie.releaseYear },
                   { key: "runtime", content: runtime },
@@ -273,7 +276,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
                     <li key={genre.id}>
                       <Link
                         href={`/genres/${genre.slug}`}
-                        className="border-line-strong text-ink-muted hover:border-accent hover:text-accent inline-flex rounded-full border px-3 py-1 text-xs transition-colors"
+                        className="glass inline-flex rounded-full border border-white/20 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:border-white/40 hover:bg-white/15 active:scale-[0.98]"
                       >
                         {genre.name}
                       </Link>
@@ -291,7 +294,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
               <div className="mt-6">
                 <a
                   href="#downloads"
-                  className="bg-accent text-accent-ink hover:bg-accent-strong inline-flex h-10 items-center rounded-full px-5 text-sm font-medium transition-colors"
+                  className="bg-ink text-ink-inverse inline-flex h-11 items-center rounded-[10px] px-5 text-sm font-bold shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition duration-150 hover:bg-white active:scale-[0.97]"
                 >
                   {links.length > 0 ? "Jump to download options" : "Jump to the review"}
                 </a>
@@ -442,7 +445,7 @@ export default async function MovieDetailPage({ params }: { params: Promise<{ sl
                 <ul className="space-y-2 text-sm">
                   {links.map((link) => (
                     <li key={link.id}>
-                      <a href="#downloads" className="text-ink-muted hover:text-accent">
+                      <a href="#downloads" className="text-ink-muted hover:text-white">
                         {link.label}
                       </a>
                     </li>

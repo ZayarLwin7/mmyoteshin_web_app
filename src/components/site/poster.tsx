@@ -86,12 +86,7 @@ export function Poster({
             says "this is deliberately a poster slot", which reads as designed
             rather than as an image that failed to load.
           */}
-          <svg
-            viewBox="0 0 24 24"
-            className="text-accent-dim size-8"
-            fill="none"
-            aria-hidden="true"
-          >
+          <svg viewBox="0 0 24 24" className="size-8 text-white/35" fill="none" aria-hidden="true">
             <path
               d="M4 5h16v14H4z M4 15l4.5-4.5 3 3L15 10l5 5"
               stroke="currentColor"

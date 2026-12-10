@@ -4,7 +4,9 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Button primitives.
+ * Button primitives — streaming-service shape: rectangular 10px radius,
+ * bold compact label, a paper-white primary and a frosted-glass secondary.
+ * (The previous fully-rounded gold pill is what dated the old design.)
  *
  * Every variant is a real, working control — there are no decorative buttons
  * in this codebase. `LinkButton` renders an anchor styled identically so a
@@ -15,41 +17,25 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "quiet";
 type Size = "sm" | "md" | "lg";
 
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-full font-medium " +
+  "inline-flex items-center justify-center gap-2 rounded-[10px] text-[13px] font-bold tracking-[-0.01em] whitespace-nowrap " +
   "transition duration-150 ease-out " +
   "disabled:pointer-events-none disabled:opacity-50 " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
-  /*
-   * Three states, three visibly different answers.
-   *
-   * `hover:` — "this is interactive": the fill lifts and gains a coloured ring.
-   * `active:` — "your press registered": the lift is cancelled, the fill goes
-   * *darker* than its resting state, and the control shrinks. The contrast
-   * between hover and active is the point: a control that looks the same when
-   * pressed feels broken, and on a touch screen there is no hover to fall back
-   * on, so a missing or muted active state reads as a dead button.
-   *
-   * `duration-150` is fast enough that the press feels immediate, and the
-   * scale is a real 0.96 rather than a token 0.98 — at the size these render,
-   * 2% is not perceptible.
-   */
-  "active:scale-[0.96]";
+  "active:scale-[0.97]";
 
 const VARIANTS: Record<Variant, string> = {
+  /* Paper-white fill, near-black label — the “Play” button colourway. */
   primary:
-    "bg-accent text-accent-ink shadow-sm " +
-    "hover:bg-accent-strong hover:shadow-accent/25 hover:-translate-y-px hover:shadow-lg " +
-    "active:bg-accent-dim active:text-ink active:-translate-y-0 active:shadow-none " +
-    "active:ring-2 active:ring-accent/70 active:ring-offset-2 active:ring-offset-canvas",
+    "bg-ink text-ink-inverse shadow-[0_8px_24px_rgba(0,0,0,0.35)] " +
+    "hover:bg-white hover:-translate-y-px " +
+    "active:bg-ink-muted active:translate-y-0",
+  /* Frosted glass — sits over artwork without competing with the primary. */
   secondary:
-    "bg-surface-raised text-ink border border-line-strong " +
-    "hover:border-accent hover:bg-accent/15 hover:text-accent hover:-translate-y-px " +
-    "active:border-accent active:bg-accent/30 active:text-accent active:-translate-y-0 " +
-    "active:ring-2 active:ring-accent/60 active:ring-offset-2 active:ring-offset-canvas",
+    "bg-white/10 text-ink border border-white/15 backdrop-blur-md " +
+    "hover:bg-white/20 hover:border-white/25 hover:-translate-y-px " +
+    "active:bg-white/25 active:translate-y-0",
   ghost:
-    "text-ink-muted " +
-    "hover:bg-accent/15 hover:text-accent " +
-    "active:bg-accent/30 active:text-accent active:ring-2 active:ring-accent/50 active:ring-offset-2 active:ring-offset-canvas",
+    "text-ink-muted " + "hover:bg-white/10 hover:text-ink " + "active:bg-white/15 active:text-ink",
   danger:
     "bg-danger text-ink-inverse shadow-sm " +
     "hover:brightness-110 hover:-translate-y-px hover:shadow-lg " +
@@ -57,14 +43,14 @@ const VARIANTS: Record<Variant, string> = {
     "active:ring-2 active:ring-danger/70 active:ring-offset-2 active:ring-offset-canvas",
   quiet:
     "text-ink-muted underline underline-offset-4 " +
-    "hover:text-accent hover:decoration-accent " +
-    "active:text-accent active:decoration-2 active:decoration-accent active:scale-[0.98]",
+    "hover:text-ink hover:decoration-accent " +
+    "active:text-ink active:decoration-2 active:decoration-accent active:scale-[0.98]",
 };
 
 const SIZES: Record<Size, string> = {
-  sm: "h-8 px-3 text-sm",
-  md: "h-10 px-4 text-sm",
-  lg: "h-12 px-6 text-base",
+  sm: "h-9 px-4",
+  md: "h-11 px-5",
+  lg: "h-12 px-6 text-sm",
 };
 
 export function buttonClasses(variant: Variant = "primary", size: Size = "md", className?: string) {

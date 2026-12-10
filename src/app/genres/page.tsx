@@ -45,10 +45,10 @@ export default async function GenresPage() {
               */}
               <Link
                 href={`/genres/${genre.slug}`}
-                className="rounded-panel border-line bg-surface hover:border-accent hover:bg-accent/5 active:border-accent active:bg-accent/15 group focus-visible:outline-accent block h-full border p-5 transition duration-150 ease-out hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-0 active:scale-[0.99]"
+                className="rounded-panel group focus-visible:outline-accent block h-full border border-white/10 bg-white/[0.03] p-5 transition duration-150 ease-out hover:-translate-y-px hover:border-white/25 hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-offset-2 active:translate-y-0 active:scale-[0.99]"
               >
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-heading text-ink group-hover:text-accent font-semibold">
+                  <h2 className="text-heading text-ink font-semibold group-hover:text-white">
                     {genre.name}
                   </h2>
                   <span className="text-ink-subtle text-xs">

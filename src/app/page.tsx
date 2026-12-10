@@ -6,6 +6,7 @@ import { HomeHero } from "@/components/site/home-hero";
 import { LinkButton } from "@/components/ui/button";
 import { MovieRail } from "@/components/site/movie-rail";
 import {
+  getPublishedMovieBySlug,
   listCuratedMovies,
   listFeaturedMovies,
   listGenresWithCounts,
@@ -41,7 +42,7 @@ export const revalidate = 300;
 
 export default async function HomePage() {
   const [featured, latest, latestSeries, curated, topRated, genres] = await Promise.all([
-    listFeaturedMovies(1),
+    listFeaturedMovies(5),
     listRecentlyPublished(12),
     listRecentlyPublished(12, "series"),
     listCuratedMovies(12),
@@ -49,13 +50,38 @@ export default async function HomePage() {
     listGenresWithCounts(),
   ]);
 
-  const hero = featured[0] ?? latest[0] ?? latestSeries[0] ?? null;
+  /**
+   * Hero slides: the featured records when editors have marked any,
+   * otherwise the single most recent film/series. Each slide is enriched
+   * with the detail-only fields the full-bleed hero needs (backdrop,
+   * synopsis, country) — five small lookups in parallel, memoized per
+   * request by `cache()` in the query layer.
+   */
+  const heroCandidates =
+    featured.length > 0
+      ? featured
+      : latest[0]
+        ? [latest[0]]
+        : latestSeries[0]
+          ? [latestSeries[0]]
+          : [];
+  const heroSlides = await Promise.all(
+    heroCandidates.map(async (movie) => {
+      const detail = await getPublishedMovieBySlug(movie.slug).catch(() => null);
+      return {
+        movie,
+        backdropUrl: detail?.movie.backdropUrl ?? null,
+        synopsis: detail?.movie.synopsis ?? null,
+        country: detail?.movie.country ?? null,
+      };
+    }),
+  );
   const populatedGenres = genres.filter((genre) => genre.movieCount > 0);
 
   // Neither section has anything live yet. Series count too: the site may be
   // part-published, and claiming "nothing has been published" while a series
   // rail is visible two paragraphs down would simply be wrong.
-  if (!hero && latestSeries.length === 0) {
+  if (heroSlides.length === 0 && latestSeries.length === 0) {
     return (
       <div className="container-page py-24">
         <EmptyState
@@ -69,7 +95,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <HomeHero movie={hero} />
+      <HomeHero slides={heroSlides} />
 
       <div className="container-page">
         <AdSlot format="leaderboard" />
@@ -110,6 +136,7 @@ export default async function HomePage() {
         title="Best reviewed"
         description="Ranked by our editorial score, out of 10. Never an aggregate of user votes or of a third-party service."
         movies={topRated}
+        variant="top10"
       />
 
       {/*
@@ -130,7 +157,8 @@ export default async function HomePage() {
       ) : null}
 
       {populatedGenres.length > 0 ? (
-        <section aria-labelledby="browse-genres" className="container-page py-12">
+        <section aria-labelledby="browse-genres" className="container-page mt-16">
+          <p className="text-eyebrow mb-1.5">Genres</p>
           <h2 id="browse-genres" className="text-heading text-ink mb-5 font-semibold">
             Browse by genre
           </h2>
@@ -140,10 +168,12 @@ export default async function HomePage() {
               <li key={genre.id}>
                 <Link
                   href={`/genres/${genre.slug}`}
-                  className="border-line-strong bg-surface text-ink-muted hover:border-accent hover:bg-accent/10 hover:text-accent active:border-accent active:bg-accent/25 active:text-accent focus-visible:outline-accent inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm transition duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.98]"
+                  className="text-ink-muted hover:text-ink inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/5 px-4 py-2.5 text-[13px] font-semibold transition duration-150 ease-out hover:border-white/30 hover:bg-white/12 active:scale-[0.98]"
                 >
                   {genre.name}
-                  <span className="text-ink-subtle text-xs">{genre.movieCount}</span>
+                  <span className="text-ink-subtle font-mono text-[11px] tabular-nums">
+                    {genre.movieCount}
+                  </span>
                 </Link>
               </li>
             ))}
@@ -151,24 +181,28 @@ export default async function HomePage() {
         </section>
       ) : null}
 
-      <section className="container-page pb-16">
-        <div className="rounded-panel border-line bg-surface border px-6 py-10 text-center sm:px-12">
-          <p className="text-eyebrow mb-3">How we work</p>
-          <h2 className="text-title text-ink font-semibold">
-            Every link has a recorded authorization basis
-          </h2>
-          <p className="text-ink-muted mx-auto mt-4 max-w-2xl text-sm">
-            We only link to distributions we are permitted to link to, and each one is reviewed
-            before it appears. If you believe something here is wrong, tell us and we will look at
-            it.
-          </p>
-          <div className="mt-7 flex flex-wrap justify-center gap-3">
-            <LinkButton href="/about" variant="secondary">
-              Editorial standards
-            </LinkButton>
-            <LinkButton href="/copyright" variant="ghost">
-              Report a problem
-            </LinkButton>
+      <section className="container-page mt-16 pb-4">
+        <div className="relative overflow-hidden rounded-[22px] border border-white/10 bg-[linear-gradient(120deg,var(--color-surface-raised),var(--color-surface))] px-6 py-12 text-center sm:px-12">
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-[radial-gradient(55%_120%_at_50%_0%,color-mix(in_oklab,var(--color-accent)_10%,transparent),transparent_70%)]"
+          />
+          <div className="relative">
+            <p className="text-eyebrow mb-3">How we work</p>
+            <h2 className="text-title text-ink font-semibold">
+              Every link has a recorded authorization basis
+            </h2>
+            <p className="text-ink-muted mx-auto mt-4 max-w-2xl text-sm leading-relaxed">
+              We only link to distributions we are permitted to link to, and each one is reviewed
+              before it appears. If you believe something here is wrong, tell us and we will look at
+              it.
+            </p>
+            <div className="mt-7 flex flex-wrap justify-center gap-2.5">
+              <LinkButton href="/about">Editorial standards</LinkButton>
+              <LinkButton href="/copyright" variant="secondary">
+                Report a problem
+              </LinkButton>
+            </div>
           </div>
         </div>
       </section>

@@ -30,13 +30,13 @@ export function Pagination({
   for (let index = first; index <= last; index += 1) pages.push(index);
 
   const linkClasses =
-    "inline-flex h-9 min-w-9 items-center justify-center rounded-full border px-3 text-sm " +
+    "inline-flex h-10 min-w-10 items-center justify-center rounded-[10px] border px-3 text-sm font-semibold " +
     "transition-colors duration-150 active:scale-[0.98]";
 
   /** Every page link that is not the current one. */
   const idleClasses =
-    "border-line-strong text-ink-muted hover:border-accent hover:text-accent " +
-    "active:border-accent active:bg-accent/15 active:text-accent";
+    "border-white/12 bg-white/5 text-ink-muted hover:border-white/30 hover:bg-white/12 hover:text-ink " +
+    "active:bg-white/20 active:text-ink";
 
   return (
     <nav
@@ -50,7 +50,7 @@ export function Pagination({
       ) : (
         <span
           aria-hidden="true"
-          className={cn(linkClasses, "border-line text-ink-subtle opacity-50")}
+          className={cn(linkClasses, "text-ink-subtle border-white/10 opacity-50")}
         >
           Previous
         </span>
@@ -73,8 +73,8 @@ export function Pagination({
           className={cn(
             linkClasses,
             pageNumber === page
-              ? "border-accent bg-accent text-accent-ink active:bg-accent-dim active:brightness-100"
-              : "border-line-strong text-ink-muted hover:border-accent hover:bg-accent/10 hover:text-accent active:border-accent active:bg-accent/25 active:text-accent",
+              ? "bg-ink text-ink-inverse active:bg-ink-muted border-transparent hover:bg-white"
+              : idleClasses,
           )}
         >
           <span className="sr-only">Page </span>
@@ -98,7 +98,7 @@ export function Pagination({
       ) : (
         <span
           aria-hidden="true"
-          className={cn(linkClasses, "border-line text-ink-subtle opacity-50")}
+          className={cn(linkClasses, "text-ink-subtle border-white/10 opacity-50")}
         >
           Next
         </span>

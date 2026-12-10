@@ -138,7 +138,7 @@ export function CatalogueView({
         {eyebrow ? <p className="text-eyebrow mb-2">{eyebrow}</p> : null}
         <h1 className="text-title text-ink font-semibold">{heading}</h1>
         {description ? <p className="text-ink-muted mt-3 text-sm">{description}</p> : null}
-        <p className="text-ink-subtle mt-3 text-sm" role="status">
+        <p className="text-ink-subtle mt-3 font-mono text-xs tracking-wide" role="status">
           {result.total === 0
             ? `No ${plural} found`
             : `${result.total} ${result.total === 1 ? itemNoun : plural}`}
@@ -163,13 +163,13 @@ export function CatalogueView({
       */}
       <details
         open={activeFilters.length > 0}
-        className="group rounded-panel border-line bg-surface mb-8 overflow-hidden border"
+        className="group mb-8 overflow-hidden rounded-[18px] border border-white/10 bg-white/[0.03]"
       >
-        <summary className="hover:bg-surface-raised flex cursor-pointer list-none items-center justify-between gap-4 px-4 py-3.5 transition-colors duration-150 [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 transition-colors duration-150 hover:bg-white/5 [&::-webkit-details-marker]:hidden">
           <span className="flex min-w-0 items-center gap-2.5">
             <svg
               viewBox="0 0 24 24"
-              className="text-accent size-4 shrink-0"
+              className="size-4 shrink-0 text-white/60"
               fill="none"
               aria-hidden="true"
             >
@@ -183,7 +183,7 @@ export function CatalogueView({
             </svg>
             <span className="text-ink truncate text-sm font-medium">Search and filters</span>
             {activeFilters.length > 0 ? (
-              <span className="border-accent/40 bg-accent/15 text-accent shrink-0 rounded-full border px-1.5 py-0.5 text-[0.625rem] font-semibold tabular-nums">
+              <span className="bg-ink text-ink-inverse shrink-0 rounded-full px-2 py-0.5 text-[0.625rem] font-bold tabular-nums">
                 {activeFilters.length}
               </span>
             ) : null}
@@ -209,10 +209,13 @@ export function CatalogueView({
           </span>
         </summary>
 
-        <form method="get" action={basePath} className="border-line border-t p-4">
+        <form method="get" action={basePath} className="border-t border-white/10 p-4 sm:p-5">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="filter-q" className="text-ink-muted text-xs font-medium">
+              <label
+                htmlFor="filter-q"
+                className="text-ink-subtle font-mono text-[11px] tracking-[0.14em] uppercase"
+              >
                 Title
               </label>
               <input
@@ -221,20 +224,23 @@ export function CatalogueView({
                 type="search"
                 defaultValue={filters.q ?? ""}
                 placeholder="Search titles"
-                className="border-line-strong bg-surface-sunken text-ink placeholder:text-ink-subtle hover:border-accent/60 focus:border-accent focus-visible:outline-accent h-10 cursor-pointer rounded-lg border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
+                className="text-ink focus-visible:outline-accent h-11 cursor-pointer rounded-[10px] border border-white/12 bg-white/5 px-3.5 text-sm transition-colors placeholder:text-white/35 hover:border-white/30 focus:border-white/40 focus-visible:outline-2 focus-visible:outline-offset-1"
               />
             </div>
 
             {!locked.has("genre") ? (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="filter-genre" className="text-ink-muted text-xs font-medium">
+                <label
+                  htmlFor="filter-genre"
+                  className="text-ink-subtle font-mono text-[11px] tracking-[0.14em] uppercase"
+                >
                   Genre
                 </label>
                 <select
                   id="filter-genre"
                   name="genre"
                   defaultValue={filters.genre ?? ""}
-                  className="border-line-strong bg-surface-sunken text-ink placeholder:text-ink-subtle hover:border-accent/60 focus:border-accent focus-visible:outline-accent h-10 cursor-pointer rounded-lg border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
+                  className="text-ink focus-visible:outline-accent h-11 cursor-pointer rounded-[10px] border border-white/12 bg-white/5 px-3.5 text-sm transition-colors placeholder:text-white/35 hover:border-white/30 focus:border-white/40 focus-visible:outline-2 focus-visible:outline-offset-1"
                 >
                   <option value="">All genres</option>
                   {genres.map((genre) => (
@@ -248,14 +254,17 @@ export function CatalogueView({
 
             {!locked.has("year") ? (
               <div className="flex flex-col gap-1.5">
-                <label htmlFor="filter-year" className="text-ink-muted text-xs font-medium">
+                <label
+                  htmlFor="filter-year"
+                  className="text-ink-subtle font-mono text-[11px] tracking-[0.14em] uppercase"
+                >
                   Year
                 </label>
                 <select
                   id="filter-year"
                   name="year"
                   defaultValue={filters.year ? String(filters.year) : ""}
-                  className="border-line-strong bg-surface-sunken text-ink placeholder:text-ink-subtle hover:border-accent/60 focus:border-accent focus-visible:outline-accent h-10 cursor-pointer rounded-lg border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
+                  className="text-ink focus-visible:outline-accent h-11 cursor-pointer rounded-[10px] border border-white/12 bg-white/5 px-3.5 text-sm transition-colors placeholder:text-white/35 hover:border-white/30 focus:border-white/40 focus-visible:outline-2 focus-visible:outline-offset-1"
                 >
                   <option value="">Any year</option>
                   {years.map((year) => (
@@ -268,14 +277,17 @@ export function CatalogueView({
             ) : null}
 
             <div className="flex flex-col gap-1.5">
-              <label htmlFor="filter-sort" className="text-ink-muted text-xs font-medium">
+              <label
+                htmlFor="filter-sort"
+                className="text-ink-subtle font-mono text-[11px] tracking-[0.14em] uppercase"
+              >
                 Sort
               </label>
               <select
                 id="filter-sort"
                 name="sort"
                 defaultValue={filters.sort}
-                className="border-line-strong bg-surface-sunken text-ink placeholder:text-ink-subtle hover:border-accent/60 focus:border-accent focus-visible:outline-accent h-10 cursor-pointer rounded-lg border px-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1"
+                className="text-ink focus-visible:outline-accent h-11 cursor-pointer rounded-[10px] border border-white/12 bg-white/5 px-3.5 text-sm transition-colors placeholder:text-white/35 hover:border-white/30 focus:border-white/40 focus-visible:outline-2 focus-visible:outline-offset-1"
               >
                 {Object.entries(SORT_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -314,10 +326,10 @@ export function CatalogueView({
                   */}
                     <Link
                       href={filter.href}
-                      className="border-accent-dim bg-accent/10 text-accent hover:border-accent hover:bg-accent/20 active:bg-accent/25 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition duration-150 active:scale-[0.98]"
+                      className="bg-ink text-ink-inverse inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold transition duration-150 hover:bg-white active:scale-[0.98]"
                     >
                       {filter.label}
-                      <span aria-hidden="true" className="text-accent/70">
+                      <span aria-hidden="true" className="opacity-60">
                         ×
                       </span>
                       <span className="sr-only">— remove this filter</span>
@@ -335,7 +347,7 @@ export function CatalogueView({
         <EmptyState title={emptyTitle} description={emptyDescription} />
       ) : (
         <>
-          <ul className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-4 xl:grid-cols-6">
+          <ul className="grid grid-cols-3 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-10 lg:grid-cols-4 xl:grid-cols-6">
             {result.items.map((movie, index) => (
               <li key={movie.id}>
                 {/*

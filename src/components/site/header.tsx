@@ -1,5 +1,16 @@
 "use client";
 
+import {
+  CalendarDays,
+  Clapperboard,
+  Info,
+  LayoutGrid,
+  Menu,
+  Play,
+  Search,
+  Tv,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -7,19 +18,25 @@ import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Site header.
+ * Site header — a floating glass pill, in the contemporary streaming idiom.
  *
- * Client-side only because of the mobile disclosure and the active-route
- * styling. Everything it renders is a real link or a real form — the search
- * box submits a GET to /search, so it works without JavaScript.
+ * The previous design was a full-width bordered bar with text-only links,
+ * which is the pre-2020 site-header pattern. This version keeps the exact
+ * same behaviour and accessibility contract (desktop nav, mobile disclosure
+ * with Escape-to-close and focus return, plain-GET search that works without
+ * JavaScript) and changes only the presentation:
+ *
+ *   · one rounded-full frosted-glass pill, floating over the page
+ *   · icon-plus-label tabs, with the active route on a paper-white disc
+ *   · search as a quiet glass input that widens on focus
  */
 
 const NAV_LINKS = [
-  { href: "/movies", label: "Films" },
-  { href: "/series", label: "Series" },
-  { href: "/genres", label: "Genres" },
-  { href: "/years", label: "Years" },
-  { href: "/about", label: "About" },
+  { href: "/movies", label: "Films", icon: Clapperboard },
+  { href: "/series", label: "Series", icon: Tv },
+  { href: "/genres", label: "Genres", icon: LayoutGrid },
+  { href: "/years", label: "Years", icon: CalendarDays },
+  { href: "/about", label: "About", icon: Info },
 ] as const;
 
 export function SiteHeader({ siteName }: { siteName: string }) {
@@ -55,114 +72,139 @@ export function SiteHeader({ siteName }: { siteName: string }) {
   }
 
   return (
-    <header className="border-line bg-canvas/85 sticky top-0 z-40 border-b backdrop-blur-md">
-      <div className="container-page flex h-16 items-center gap-4">
+    <header className="sticky inset-x-0 top-3 z-40 px-3 sm:px-5">
+      <div className="glass mx-auto flex h-[58px] w-full max-w-[1240px] items-center gap-1.5 rounded-full border border-white/15 px-2 shadow-[0_14px_38px_rgba(0,0,0,0.38)]">
+        {/* ---- Brand ---------------------------------------------------- */}
         <Link
           href="/"
-          className="text-ink hover:text-accent active:text-accent text-lg font-semibold tracking-tight transition-colors"
-          style={{ fontFamily: "var(--font-display)" }}
+          className="group flex min-w-0 items-center gap-2.5 rounded-full pr-2 pl-1.5"
+          aria-label={`${siteName} — home`}
         >
-          {siteName}
+          <span className="bg-accent text-accent-ink grid size-8 shrink-0 place-items-center rounded-[9px] transition-transform duration-150 group-active:scale-95">
+            <Play className="size-4 fill-current" strokeWidth={0} aria-hidden="true" />
+          </span>
+          <span className="font-display truncate text-[17px] font-bold tracking-[-0.04em] text-white">
+            {siteName}
+          </span>
         </Link>
 
-        <nav aria-label="Primary" className="hidden md:block">
-          <ul className="flex items-center gap-1">
-            {NAV_LINKS.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  aria-current={isActive(link.href) ? "page" : undefined}
-                  className={cn(
-                    "rounded-full px-3 py-2 text-sm transition-colors duration-150 active:scale-[0.96]",
-                    isActive(link.href)
-                      ? "bg-accent/15 text-accent"
-                      : "text-ink-muted hover:bg-accent/10 hover:text-ink active:bg-accent/25 active:text-accent",
-                  )}
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
+        {/* ---- Desktop tabs ---------------------------------------------- */}
+        <nav aria-label="Primary" className="mx-auto hidden lg:block">
+          <ul className="flex items-center gap-0.5">
+            {NAV_LINKS.map((link) => {
+              const Icon = link.icon;
+              const active = isActive(link.href);
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold whitespace-nowrap transition duration-150 active:scale-[0.96]",
+                      active
+                        ? "bg-ink text-ink-inverse"
+                        : "text-white/75 hover:bg-white/10 hover:text-white active:bg-white/20",
+                    )}
+                  >
+                    <Icon className="size-4" strokeWidth={2} aria-hidden="true" />
+                    {link.label}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
-          <form action="/search" method="get" role="search" className="hidden sm:block">
+        <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          {/* ---- Desktop search ------------------------------------------- */}
+          <form
+            action="/search"
+            method="get"
+            role="search"
+            className="relative hidden transition-all duration-300 focus-within:w-60 md:block lg:w-44"
+          >
             <label htmlFor="site-search" className="sr-only">
               Search films
             </label>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-white/45"
+              aria-hidden="true"
+            />
             <input
               id="site-search"
               name="q"
               type="search"
               placeholder="Search films…"
               autoComplete="off"
-              className="border-line-strong bg-surface-sunken text-ink placeholder:text-ink-subtle focus-visible:outline-accent h-9 w-44 rounded-full border px-4 text-sm focus-visible:outline-2 focus-visible:outline-offset-1 lg:w-64"
+              className="text-ink h-10 w-full rounded-full border border-white/12 bg-white/6 pr-4 pl-10 text-sm transition-colors placeholder:text-white/40 focus:border-white/35 focus:bg-white/10 focus-visible:outline-none"
             />
           </form>
 
+          {/* ---- Mobile toggle -------------------------------------------- */}
           <button
             ref={toggleRef}
             type="button"
             onClick={() => setMenuOpenFor(menuOpen ? null : pathname)}
             aria-expanded={menuOpen}
             aria-controls={menuId}
-            className="border-line-strong text-ink-muted hover:border-accent hover:bg-accent/15 hover:text-accent active:border-accent active:bg-accent/25 active:text-accent inline-flex size-9 items-center justify-center rounded-full border transition-colors duration-150 active:scale-[0.96] md:hidden"
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/8 text-white transition duration-150 active:scale-95 lg:hidden"
           >
             <span className="sr-only">{menuOpen ? "Close menu" : "Open menu"}</span>
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" aria-hidden="true">
-              {menuOpen ? (
-                <path
-                  d="M6 6l12 12M18 6L6 18"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              ) : (
-                <path
-                  d="M4 7h16M4 12h16M4 17h16"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              )}
-            </svg>
+            {menuOpen ? (
+              <X className="size-5" aria-hidden="true" />
+            ) : (
+              <Menu className="size-5" aria-hidden="true" />
+            )}
           </button>
         </div>
       </div>
 
-      <div id={menuId} hidden={!menuOpen} className="border-line bg-canvas border-t md:hidden">
-        <nav aria-label="Mobile" className="container-page py-3">
-          <ul className="flex flex-col">
-            {NAV_LINKS.map((link) => (
-              <li key={link.href}>
-                <Link
-                  href={link.href}
-                  aria-current={isActive(link.href) ? "page" : undefined}
-                  className={cn(
-                    "block rounded-lg px-2 py-3 text-base transition-colors duration-150 active:scale-[0.98]",
-                    isActive(link.href)
-                      ? "bg-accent/15 text-accent font-medium"
-                      : "text-ink-muted hover:bg-accent/10 hover:text-ink active:bg-accent/25 active:text-accent",
-                  )}
-                >
-                  {link.label}
-                </Link>
-              </li>
-            ))}
+      {/* ---- Mobile panel ------------------------------------------------- */}
+      <div
+        id={menuId}
+        hidden={!menuOpen}
+        className="glass mx-auto mt-2 w-full max-w-[1240px] rounded-[22px] border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.45)] lg:hidden"
+      >
+        <nav aria-label="Mobile" className="p-2.5">
+          <ul className="flex flex-col gap-0.5">
+            {NAV_LINKS.map((link) => {
+              const Icon = link.icon;
+              const active = isActive(link.href);
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-3 rounded-[14px] px-3.5 py-3 text-[15px] font-semibold transition duration-150 active:scale-[0.99]",
+                      active
+                        ? "bg-ink text-ink-inverse"
+                        : "text-white/80 hover:bg-white/10 hover:text-white active:bg-white/20",
+                    )}
+                  >
+                    <Icon className="size-5 shrink-0" aria-hidden="true" />
+                    {link.label}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
 
-          <form action="/search" method="get" role="search" className="mt-3 sm:hidden">
+          <form action="/search" method="get" role="search" className="relative mt-2.5 lg:hidden">
             <label htmlFor="mobile-search" className="sr-only">
               Search films
             </label>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-4 size-[18px] -translate-y-1/2 text-white/45"
+              aria-hidden="true"
+            />
             <input
               id="mobile-search"
               name="q"
               type="search"
               placeholder="Search films…"
               autoComplete="off"
-              className="border-line-strong bg-surface-sunken text-ink placeholder:text-ink-subtle h-11 w-full rounded-lg border px-4 text-base"
+              className="text-ink h-12 w-full rounded-full border border-white/12 bg-white/8 pr-4 pl-11 text-base placeholder:text-white/40 focus-visible:outline-none"
             />
           </form>
         </nav>

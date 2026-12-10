@@ -1,175 +1,215 @@
+"use client";
+
+import { Info, Play, Star } from "lucide-react";
+import { useEffect, useState } from "react";
+
 import { LinkButton } from "@/components/ui/button";
 import { formatRuntime, formatSeriesLength } from "@/lib/utils";
 import type { MovieCard as MovieCardData } from "@/db/queries/public";
 
-import { MetaRow } from "./meta-row";
 import { Poster } from "./poster";
-import { RatingBadge, RatingSummary } from "./rating-badge";
+
+/** One featured slide: the card plus the detail-only fields a hero needs. */
+export type HomeHeroSlide = {
+  movie: MovieCardData;
+  backdropUrl: string | null;
+  synopsis: string | null;
+  country: string | null;
+};
 
 /**
- * Home hero — the featured record, as an editorial spotlight.
+ * Home hero — full-bleed cinematic featured carousel.
  *
- * ---------------------------------------------------------------------------
- * Why it is composed this way
- * ---------------------------------------------------------------------------
- * The previous version was a poster pinned beside a column of text, centred in
- * a full-width band. Everything was one size, one weight and one alignment, so
- * the eye had nowhere to land: it read as a catalogue row that happened to be
- * at the top of the page rather than as the thing the page is recommending.
+ * The old hero was a small poster pinned beside a column of text in a
+ * bordered band: it read as a catalogue row, not a recommendation. This is
+ * the contemporary streaming pattern instead:
  *
- * This version builds a deliberate hierarchy instead:
+ *   · the featured artwork fills the viewport width edge to edge, shaded
+ *     with left/bottom gradients that melt into the page canvas
+ *   · title, meta, synopsis and actions sit bottom-left over the artwork
+ *   · a paper-white primary action and a frosted-glass secondary
+ *   · dot indicators bottom-right; slides auto-advance unless the visitor
+ *     hovers/focuses the hero or prefers reduced motion
  *
- *   1. **A label, not a label-shaped paragraph.** "Featured film" is a pill with
- *      an accent dot, so it is unmistakably a status marker rather than a
- *      heading that lost its styling.
- *   2. **One very large thing.** The title is the only element at display size,
- *      with tight leading and negative tracking. On a wide viewport the poster
- *      moves to the right and grows, so the two halves of the composition are
- *      asymmetric — which is what makes it read as designed rather than filled.
- *   3. **Quiet metadata.** Year, length and genres sit in micro-caps at low
- *      contrast. They are reference data; they should be findable, not loud.
- *   4. **The score, once.** The star sits in the poster's corner and the score
- *      with its scale sits under the metadata. Repeating it a third time in the
- *      button row would be noise.
- *
- * The poster keeps a hairline accent mount offset behind it — the same trick a
- * framed print uses — which separates it from the backdrop without a heavy
- * border. The mount is decorative and `aria-hidden`.
- *
- * Behind everything, the artwork is blown up, blurred and desaturated into a
- * wash, with a warm radial glow in the corner the poster sits in. It is the
- * same image, so it costs no extra request, and it is requested at a
- * deliberately small `sizes` because at this blur and opacity the browser would
- * otherwise be downloading detail nobody can see.
- *
- * The section has no `min-height`: the content sets the height, so there is no
- * empty band between the header and the title, and the layout cannot break on
- * artwork of any aspect ratio.
+ * Artwork: `backdropUrl` when the record has one, otherwise the poster
+ * cropped full-bleed (the demo catalogue is posters only). Only the first
+ * slide is `priority` — it is the LCP candidate; later slides lazy-load
+ * behind the crossfade.
  */
-export function HomeHero({ movie }: { movie: MovieCardData }) {
-  const runtime = formatRuntime(movie.runtimeMinutes);
-  const length = formatSeriesLength(movie.seasonCount, movie.episodeCount);
-  // A series can be the featured entry when no film is, so the hero follows
-  // the record's own kind rather than assuming a film.
+export function HomeHero({ slides }: { slides: HomeHeroSlide[] }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  // Lazy init: this state only gates the auto-advance timer (never rendered),
+  // so reading matchMedia during the first client render is safe and avoids
+  // a setState-in-effect cascade. The subscription below keeps it current.
+  const [reducedMotion, setReducedMotion] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = (event: MediaQueryListEvent) => setReducedMotion(event.matches);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, []);
+
+  useEffect(() => {
+    if (slides.length < 2 || paused || reducedMotion) return;
+    const timer = window.setInterval(
+      () => setIndex((current) => (current + 1) % slides.length),
+      7000,
+    );
+    return () => window.clearInterval(timer);
+  }, [slides.length, paused, reducedMotion]);
+
+  if (slides.length === 0) return null;
+
+  const active = slides[Math.min(index, slides.length - 1)];
+  const { movie } = active;
   const isSeries = movie.contentKind === "series";
   const detailHref = isSeries ? `/series/${movie.slug}` : `/movies/${movie.slug}`;
+  const runtime = formatRuntime(movie.runtimeMinutes);
+  const length = formatSeriesLength(movie.seasonCount, movie.episodeCount);
+  const meta = [
+    movie.releaseYear ? String(movie.releaseYear) : null,
+    isSeries ? "Series" : "Movie",
+    runtime ?? length,
+    active.country,
+    movie.contentRating,
+  ].filter(Boolean) as string[];
 
   return (
     <section
-      aria-labelledby="hero-title"
-      className="border-line bg-canvas relative isolate overflow-hidden border-b"
+      aria-roledescription="carousel"
+      aria-label="Featured"
+      className="relative isolate -mt-[74px] overflow-hidden"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
     >
-      {/* Decorative wash and glow — hidden from assistive technology. */}
-      <div className="absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-        <Poster
-          src={movie.posterUrl}
-          alt=""
-          aspect="aspect-auto h-full w-full"
-          sizes="320px"
-          className="h-full w-full scale-110 rounded-none opacity-30 blur-[72px] saturate-125"
-        />
-        {/* A warm bloom behind the poster corner. It is what stops the wash
-            reading as a flat grey smudge on artwork with a dark palette. */}
-        <div className="absolute inset-0 bg-[radial-gradient(80%_80%_at_82%_16%,color-mix(in_oklab,var(--color-accent)_16%,transparent),transparent_62%)]" />
-        {/* Fade the wash into the canvas so the section has no visible edge. */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-canvas)_6%,color-mix(in_oklab,var(--color-canvas)_70%,transparent)_55%,transparent_100%)]" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,var(--color-canvas)_0%,color-mix(in_oklab,var(--color-canvas)_55%,transparent)_50%,transparent_80%)]" />
+      {/* ---- Artwork stack (crossfade) ----------------------------------- */}
+      <div className="absolute inset-0 -z-10 bg-[#08080a]" aria-hidden="true">
+        {slides.map((slide, slideIndex) => {
+          const src = slide.backdropUrl ?? slide.movie.posterUrl;
+          return (
+            <div
+              key={slide.movie.id}
+              className={`absolute inset-0 transition-opacity duration-700 ease-out ${
+                slideIndex === index ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              {src ? (
+                <Poster
+                  src={src}
+                  alt=""
+                  aspect="aspect-auto h-full w-full"
+                  sizes="100vw"
+                  priority={slideIndex === 0}
+                  wideFit="cover"
+                  className="h-full w-full rounded-none"
+                />
+              ) : (
+                <div className="h-full w-full bg-[radial-gradient(70%_90%_at_75%_20%,var(--color-surface-raised),var(--color-canvas))]" />
+              )}
+            </div>
+          );
+        })}
+        {/* Cinematic shading: dark on the left where the copy sits, melting
+            into the canvas at the bottom edge so the section has no seam. */}
+        <div className="absolute inset-0 bg-[linear-gradient(0deg,var(--color-canvas)_0%,transparent_34%),linear-gradient(90deg,rgba(5,5,7,0.88)_0%,rgba(5,5,7,0.45)_46%,rgba(5,5,7,0.08)_78%),linear-gradient(180deg,rgba(5,5,7,0.55)_0%,transparent_26%)]" />
       </div>
 
-      {/*
-        The outer `container-page` keeps the section's left edge on the same
-        vertical line as the rails below it; the *inner* track is the part that
-        is capped at `max-w-6xl`. Capping the outer element instead would let
-        `container-page`'s `margin-inline: auto` centre the hero, and the title
-        would start ~190px to the right of every heading on the page.
-      */}
-      <div className="container-page py-12 sm:py-14 lg:py-16">
-        <div className="grid grid-cols-1 gap-7 md:grid-cols-[176px_minmax(0,1fr)] md:items-center md:gap-9 lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-14">
-          {/* ---- Poster ---------------------------------------------------- */}
-          <div className="lg:order-2">
-            <div className="relative mx-auto w-[150px] md:mx-0 md:w-[176px] lg:w-[288px]">
-              {/*
-              The mount: a hairline outline offset behind the artwork. Purely
-              decorative, so it is hidden from assistive technology.
-            */}
-              <div
-                aria-hidden="true"
-                className="border-accent/35 absolute -inset-2.5 rounded-[1.1rem] border md:-inset-3 lg:-inset-4 lg:rounded-[1.4rem]"
-              />
-              <div className="rounded-card ring-line-strong/60 shadow-surface-raised/40 relative overflow-hidden shadow-2xl ring-1">
-                <Poster
-                  src={movie.posterUrl}
-                  alt={`${movie.title} poster`}
-                  sizes="(min-width: 1024px) 288px, (min-width: 768px) 176px, 150px"
-                  priority
-                />
-                {movie.contentRating ? (
-                  <span className="border-accent/30 text-ink text-2xs absolute top-2 left-2 inline-flex items-center rounded-full border bg-black/75 px-2 py-0.5 font-semibold tracking-wide backdrop-blur-sm">
-                    {movie.contentRating}
+      {/* ---- Copy ---------------------------------------------------------- */}
+      <div className="container-page flex min-h-[560px] flex-col justify-end pt-40 pb-12 sm:min-h-[620px] lg:min-h-[min(84dvh,740px)]">
+        <div key={movie.id} className="hero-rise max-w-[660px]">
+          <p className="mb-5 flex flex-wrap items-center gap-2.5">
+            <span className="glass inline-flex items-center gap-1.5 rounded-full border border-white/20 px-3 py-1.5 text-[13px] font-bold text-white">
+              {movie.rating ? (
+                <>
+                  <Star className="text-star size-4 fill-current" aria-hidden="true" />
+                  {movie.rating}
+                  <span className="font-medium text-white/55">
+                    / {movie.ratingScale.replace(/\.0$/, "")} editorial
                   </span>
-                ) : null}
-                <RatingBadge
-                  rating={movie.rating}
-                  scale={movie.ratingScale}
-                  className="absolute top-2 right-2"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* ---- Title block ------------------------------------------------ */}
-          <div className="min-w-0 lg:order-1">
-            <span className="border-accent/30 bg-accent/10 text-accent inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[0.625rem] font-semibold tracking-[0.16em] uppercase">
-              <span aria-hidden="true" className="bg-accent size-1.5 rounded-full" />
+                </>
+              ) : (
+                "Featured"
+              )}
+            </span>
+            <span className="font-mono text-[11px] tracking-[0.16em] text-white/70 uppercase">
               {isSeries ? "Featured series" : "Featured film"}
             </span>
+          </p>
 
-            <h1
-              id="hero-title"
-              className="text-ink mt-4 text-[2.125rem] leading-[1.02] font-semibold tracking-[-0.025em] md:text-[2.5rem] lg:mt-5 lg:text-[3.75rem]"
-            >
-              {movie.title}
-            </h1>
+          <h1
+            id="hero-title"
+            className="text-display font-bold text-white [text-shadow:0_4px_30px_rgba(0,0,0,0.45)]"
+          >
+            {movie.title}
+          </h1>
 
-            {/*
-            Year, length and genres as micro-caps. They are reference data, so
-            they are tracked out and held at low contrast — present, legible,
-            and out of the way of the title.
-          */}
-            <MetaRow
-              className="text-ink-subtle mt-4 text-[0.625rem] font-medium tracking-[0.12em] uppercase [--meta-gap:0.55rem] md:text-[0.6875rem]"
-              items={[
-                { key: "year", content: movie.releaseYear },
-                { key: "length", content: runtime ?? length },
-                {
-                  key: "genres",
-                  content:
-                    movie.genres.length > 0 ? movie.genres.map((g) => g.name).join(" · ") : null,
-                },
-              ]}
-            />
+          {meta.length > 0 ? (
+            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-white/85">
+              {meta.map((item, itemIndex) => (
+                <span key={`${item}-${itemIndex}`} className="inline-flex items-center gap-3">
+                  {itemIndex > 0 ? (
+                    <span aria-hidden="true" className="size-1 rounded-full bg-white/40" />
+                  ) : null}
+                  {item === "Movie" || item === "Series" ? (
+                    <span className="rounded-md border border-white/35 bg-black/35 px-1.5 py-0.5 text-[11px] font-bold tracking-wide uppercase">
+                      {item}
+                    </span>
+                  ) : (
+                    item
+                  )}
+                </span>
+              ))}
+            </p>
+          ) : null}
 
-            <RatingSummary rating={movie.rating} scale={movie.ratingScale} />
+          {active.synopsis ? (
+            <p className="mt-4 line-clamp-2 max-w-xl text-sm leading-relaxed text-white/75 sm:line-clamp-3 sm:text-[15px]">
+              {active.synopsis}
+            </p>
+          ) : null}
 
-            <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2 lg:mt-8">
-              <LinkButton href={detailHref} size="lg" className="w-full sm:w-auto">
-                Read the review
-              </LinkButton>
-              {/*
-              A quiet link rather than a second filled button: two competing
-              buttons at the same weight made the primary action ambiguous.
-            */}
-              <LinkButton
-                href={isSeries ? "/series" : "/movies"}
-                variant="ghost"
-                size="lg"
-                className="w-full sm:w-auto"
-              >
-                Browse the catalogue
-              </LinkButton>
-            </div>
+          <div className="mt-7 flex flex-wrap items-center gap-2.5">
+            <LinkButton href={detailHref} size="lg">
+              <Play className="size-[18px] fill-current" strokeWidth={0} aria-hidden="true" />
+              Read the review
+            </LinkButton>
+            <LinkButton href={isSeries ? "/series" : "/movies"} variant="secondary" size="lg">
+              <Info className="size-[18px]" aria-hidden="true" />
+              Browse the catalogue
+            </LinkButton>
           </div>
         </div>
+
+        {/* ---- Dots -------------------------------------------------------- */}
+        {slides.length > 1 ? (
+          <div
+            className="mt-10 flex items-center justify-end gap-1.5"
+            role="tablist"
+            aria-label="Featured slides"
+          >
+            {slides.map((slide, slideIndex) => (
+              <button
+                key={slide.movie.id}
+                type="button"
+                role="tab"
+                aria-selected={slideIndex === index}
+                aria-label={`Show featured ${slide.movie.contentKind === "series" ? "series" : "film"} ${slideIndex + 1}: ${slide.movie.title}`}
+                onClick={() => setIndex(slideIndex)}
+                className={`h-2 rounded-full transition-all duration-300 ${
+                  slideIndex === index ? "w-7 bg-white" : "w-2 bg-white/35 hover:bg-white/60"
+                }`}
+              />
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   );

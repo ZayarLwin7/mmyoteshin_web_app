@@ -134,7 +134,7 @@ export default async function DownloadHandoffPage({ params }: { params: Promise<
           <OutboundLink
             href={link.destinationUrl}
             host={link.destinationHost}
-            className="bg-accent text-accent-ink hover:bg-accent-strong inline-flex h-12 items-center rounded-full px-8 text-sm font-semibold transition-colors"
+            className="bg-ink text-ink-inverse inline-flex h-12 items-center rounded-[10px] px-8 text-sm font-bold shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition duration-150 hover:bg-white active:scale-[0.97]"
           >
             Continue to {link.providerName}
           </OutboundLink>
